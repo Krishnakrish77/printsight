@@ -60,7 +60,7 @@ def main() -> None:
         st.subheader("Model")
         if predictor is None:
             st.warning(f"No trained model found at `{model_path}`.")
-            st.code("make train", language="bash")
+            st.code("uv run python scripts/build_model.py", language="bash")
         else:
             metadata = predictor.artifact.get("metadata", {})
             st.success("Model loaded")

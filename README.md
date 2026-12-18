@@ -55,14 +55,6 @@ uv run python scripts/build_model.py
 uv run streamlit run app/streamlit_app.py
 ```
 
-Or use Make targets:
-
-```bash
-make install
-make train
-make app
-```
-
 ## App behavior
 
 The app accepts an uploaded image and shows:
@@ -110,10 +102,9 @@ Edit `configs/base.yaml` to change:
 ## Quality checks
 
 ```bash
-make lint
-make typecheck
-make test
-make check
+uv run ruff check .
+uv run mypy src
+uv run pytest
 ```
 
 The test suite covers decoder behavior, perturbation determinism, label thresholds, feature schema stability, grouped splitting, calibration/metrics, the training/inference round trip, and a Streamlit smoke test.
