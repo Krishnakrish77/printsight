@@ -13,7 +13,7 @@ It is intentionally a **proxy** implementation: readability is assessed against 
   - `fragile`: original decodes, but fewer than 8/10 variants decode.
   - `unreadable`: original does not decode.
 - Tabular feature extraction: image quality, blur, contrast, clipping, noise, geometry, decoder metadata, and a PPM proxy.
-- Grouped train/validation/test split by physical symbol.
+- Grouped train/validation/test split by physical symbol, stratified by readability label and source.
 - LightGBM baseline, isotonic probability calibration, threshold selection, and evaluation metrics.
 - Model artifact + model card with calibration/evaluation metadata.
 - Streamlit app showing the deterministic decoder result separately from the ML reliability verdict.
@@ -31,15 +31,30 @@ src/printsight/
   labeling.py                    Proxy label generation
   features.py                    Fixed-order numeric feature vector
   data/generate.py               Synthetic image generator
+  data/ingest.py                 External dataset manifest ingestion
   data/prepare.py                Labeling + feature extraction → dataset.csv
   modeling/split.py              Grouped splits
   modeling/calibration.py        Isotonic calibrator
   modeling/metrics.py            AUROC/AUPRC/Brier/ECE/false-safe metrics
   modeling/train.py              Training + artifact/model card
   modeling/predict.py            Inference + explanation heuristics
-scripts/build_model.py           Generate → prepare → train pipeline
+scripts/build_model.py           Generate → ingest → prepare → train pipeline
 tests/                           Unit and end-to-end tests
 ```
+
+## External datasets
+
+`scripts/build_model.py` ingests datasets available under `data/external/` and combines them with synthetic data. If `data/external/` is missing, it trains on synthetic data only. External images are gitignored.
+
+| Source | Local layout | Role |
+|---|---|---|
+| [DEAL KAIST real set](https://zenodo.org/records/13586402) | `data/external/deal/real/{img,txt}` | Real EAN-13 training data |
+| [Artelab Medium Barcode 1D](https://artelab.dista.uninsubria.it/downloads/datasets/barcode/medium_barcode_1d/medium_barcode_1d.html) | `data/external/artelab/BarcodeDatasets/Dataset{1,2}` | Dataset1 trains; Dataset2 held out (no autofocus) |
+| [Dynamsoft datasets](https://github.com/Dynamsoft/datasets-from-dynamsoft) | `data/external/dynamsoft/zxing-zbar/existing_dataset` and `challenging-images` | Real product photos train; challenging images held out |
+| [lovasoa/qrcode-dataset](https://github.com/lovasoa/qrcode-dataset) | `data/external/lovasoa/dataset` | Distorted QR training data |
+| [Enrico Barcodes-verification](https://github.com/EnricoPittini/Barcodes-verification) | `data/external/enrico/.../dataset` | Held-out print-quality set |
+
+Held-out rows have `eval_only=1`; they are excluded from training and reported in `artifacts/model_card.json` under `eval_metrics` and `eval_metrics_by_source`. The build script also reports `test_metrics_by_source`. When ingest caps apply, samples are selected with a seeded random sampler rather than first-N file order.
 
 ## Quickstart
 
@@ -79,6 +94,7 @@ The decoder result and model verdict are shown separately on purpose: the model 
   "payload": "1234567890128",
   "source": "synthetic",
   "severity": "mild",
+  "eval_only": 0,
   "seed": 12345
 }
 ```

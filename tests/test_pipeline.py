@@ -12,6 +12,28 @@ from printsight.modeling.predict import ReadabilityPredictor
 from printsight.modeling.train import train_model
 
 
+def test_train_holds_out_eval_only_rows(tmp_settings) -> None:
+    generation = tmp_settings.generation.model_copy(update={"num_symbols": 120})
+    tmp_settings = tmp_settings.model_copy(update={"generation": generation})
+    tmp_settings.ensure_directories()
+    generate_synthetic_dataset(tmp_settings)
+    frame = prepare_dataset(tmp_settings)
+    frame["eval_only"] = 0
+    eval_indices = frame.groupby("is_readable", group_keys=False).head(2).index
+    frame.loc[eval_indices, "eval_only"] = 1
+    frame.to_csv(tmp_settings.paths.dataset_path, index=False)
+
+    metadata = train_model(tmp_settings)
+    assert metadata["n_eval_only"] == len(eval_indices)
+    assert metadata["eval_metrics"] is not None
+    assert set(metadata["eval_metrics_by_source"]) == {"synthetic"}
+
+    splits = json.loads(tmp_settings.paths.splits_path.read_text(encoding="utf-8"))["splits"]
+    split_ids = {sample_id for part in splits.values() for sample_id in part["sample_ids"]}
+    eval_ids = set(frame.loc[eval_indices, "sample_id"].astype(str))
+    assert split_ids.isdisjoint(eval_ids)
+
+
 def test_generate_prepare_train_predict(tmp_settings) -> None:
     tmp_settings.ensure_directories()
     records = generate_synthetic_dataset(tmp_settings)

@@ -19,6 +19,7 @@ class PathsConfig(BaseModel):
     raw_dir: Path = Path("data/raw")
     processed_dir: Path = Path("data/processed")
     artifacts_dir: Path = Path("artifacts")
+    external_dir: Path = Path("data/external")
     manifest_path: Path = Path("data/raw/manifest.jsonl")
     dataset_path: Path = Path("data/processed/dataset.csv")
     splits_path: Path = Path("data/processed/splits.json")
@@ -79,6 +80,14 @@ class TrainingConfig(BaseModel):
     threshold_metric: str = "f1"
 
 
+class IngestConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    max_deal: int = 1500
+    max_lovasoa: int = 600
+    max_dynamsoft_existing: int = 170
+
+
 class AppConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -95,6 +104,7 @@ class Settings(BaseModel):
     labeling: LabelingConfig = Field(default_factory=LabelingConfig)
     generation: GenerationConfig = Field(default_factory=GenerationConfig)
     training: TrainingConfig = Field(default_factory=TrainingConfig)
+    ingest: IngestConfig = Field(default_factory=IngestConfig)
     app: AppConfig = Field(default_factory=AppConfig)
 
     def validate_semantics(self) -> None:
@@ -113,6 +123,7 @@ class Settings(BaseModel):
             self.paths.raw_dir,
             self.paths.processed_dir,
             self.paths.artifacts_dir,
+            self.paths.external_dir,
             self.paths.manifest_path.parent,
             self.paths.dataset_path.parent,
             self.paths.model_path.parent,

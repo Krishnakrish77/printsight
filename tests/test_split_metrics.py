@@ -26,6 +26,32 @@ def test_grouped_splits_have_no_symbol_leakage() -> None:
     assert splits.value_counts()["train"] > 0
 
 
+def test_grouped_splits_are_stratified_by_label_and_source() -> None:
+    rows = []
+    for source in ("a", "b", "c"):
+        for label in (0, 1):
+            for index in range(10):
+                symbol = f"{source}_{label}_{index}"
+                for capture in range(2):
+                    rows.append(
+                        {
+                            "sample_id": f"{symbol}_{capture}",
+                            "symbol_id": symbol,
+                            "source": source,
+                            "is_readable": label,
+                        }
+                    )
+    frame = pd.DataFrame(rows)
+    splits = assign_splits(frame, val_fraction=0.2, test_fraction=0.2, seed=42)
+    assigned = frame.assign(split=splits)
+
+    assert (assigned.groupby("symbol_id")["split"].nunique() == 1).all()
+    for split_name in ("train", "val", "test"):
+        subset = assigned[assigned["split"] == split_name]
+        assert set(subset["is_readable"]) == {0, 1}
+        assert set(subset["source"]) == {"a", "b", "c"}
+
+
 def test_grouped_splits_require_three_groups() -> None:
     frame = pd.DataFrame({"sample_id": ["a", "b"], "symbol_id": ["x", "x"]})
     with pytest.raises(ValueError):

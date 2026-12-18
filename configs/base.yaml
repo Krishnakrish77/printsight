@@ -6,6 +6,7 @@ paths:
   raw_dir: data/raw
   processed_dir: data/processed
   artifacts_dir: artifacts
+  external_dir: data/external
   manifest_path: data/raw/manifest.jsonl
   dataset_path: data/processed/dataset.csv
   splits_path: data/processed/splits.json
@@ -57,6 +58,11 @@ training:
   min_child_samples: 10
   random_state: 42
   threshold_metric: balanced_accuracy
+
+ingest:
+  max_deal: 1500
+  max_lovasoa: 600
+  max_dynamsoft_existing: 170
 
 app:
   title: "PrintSight — Barcode Readability"

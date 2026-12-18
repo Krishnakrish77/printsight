@@ -71,6 +71,11 @@ def main() -> None:
                 st.metric("Test AUROC", f"{test_metrics['roc_auc']:.3f}")
             if isinstance(test_metrics.get("ece"), (int, float)):
                 st.metric("Test ECE", f"{test_metrics['ece']:.3f}")
+            eval_metrics = metadata.get("eval_metrics") or {}
+            if isinstance(eval_metrics.get("roc_auc"), (int, float)):
+                st.metric("External AUROC", f"{eval_metrics['roc_auc']:.3f}")
+            if isinstance(eval_metrics.get("ece"), (int, float)):
+                st.metric("External ECE", f"{eval_metrics['ece']:.3f}")
 
     uploaded = st.file_uploader(
         "Upload a barcode image",

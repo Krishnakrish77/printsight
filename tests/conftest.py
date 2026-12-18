@@ -43,6 +43,7 @@ def tmp_settings(tmp_path: Path, base_settings: Settings) -> Settings:
             "raw_dir": tmp_path / "raw",
             "processed_dir": tmp_path / "processed",
             "artifacts_dir": tmp_path / "artifacts",
+            "external_dir": tmp_path / "external",
             "manifest_path": tmp_path / "raw" / "manifest.jsonl",
             "dataset_path": tmp_path / "processed" / "dataset.csv",
             "splits_path": tmp_path / "processed" / "splits.json",

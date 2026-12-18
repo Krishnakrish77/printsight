@@ -32,6 +32,23 @@ def _json_safe(value: Any) -> Any:
     return value
 
 
+def _metrics_by_source(
+    scored: pd.DataFrame,
+    *,
+    threshold: float,
+) -> dict[str, dict[str, float]]:
+    if scored.empty:
+        return {}
+    results: dict[str, dict[str, float]] = {}
+    for source, group in scored.groupby("source", sort=True):
+        results[str(source)] = compute_metrics(
+            group["y"].to_numpy(dtype=int),
+            group["prob"].to_numpy(dtype=float),
+            threshold=threshold,
+        )
+    return results
+
+
 def _load_dataset(path: Path) -> pd.DataFrame:
     if not path.is_file():
         raise FileNotFoundError(f"Processed dataset not found: {path}")
@@ -62,8 +79,16 @@ def train_model(
 
     frame = _load_dataset(dataset_file)
     frame["symbol_id"] = frame["symbol_id"].astype(str)
-    frame["split"] = assign_splits(
-        frame,
+    if "eval_only" not in frame.columns:
+        frame["eval_only"] = 0
+    frame["eval_only"] = pd.to_numeric(frame["eval_only"], errors="coerce").fillna(0).astype(int)
+    if "source" not in frame.columns:
+        frame["source"] = "unknown"
+    frame["source"] = frame["source"].fillna("unknown").astype(str)
+    eval_df = frame[frame["eval_only"] == 1].reset_index(drop=True)
+    trainable = frame[frame["eval_only"] == 0].reset_index(drop=True)
+    trainable["split"] = assign_splits(
+        trainable,
         val_fraction=settings.training.val_fraction,
         test_fraction=settings.training.test_fraction,
         seed=settings.project.seed,
@@ -78,14 +103,14 @@ def train_model(
                 "symbol_ids": sorted(subset["symbol_id"].unique().tolist()),
                 "sample_ids": subset["sample_id"].astype(str).tolist(),
             }
-            for name, subset in frame.groupby("split", sort=True)
+            for name, subset in trainable.groupby("split", sort=True)
         },
     }
     splits_file.write_text(json.dumps(splits_payload, indent=2), encoding="utf-8")
 
-    train_df = frame[frame["split"] == "train"].copy()
-    val_df = frame[frame["split"] == "val"].copy()
-    test_df = frame[frame["split"] == "test"].copy()
+    train_df = trainable[trainable["split"] == "train"].copy()
+    val_df = trainable[trainable["split"] == "val"].copy()
+    test_df = trainable[trainable["split"] == "test"].copy()
     if train_df.empty or val_df.empty or test_df.empty:
         raise ValueError("Train, validation, and test splits must all be non-empty")
 
@@ -124,6 +149,37 @@ def train_model(
     calibrated_test = calibrator.transform(raw_test)
     test_metrics = compute_metrics(y_test, calibrated_test, threshold=threshold)
     val_metrics = compute_metrics(y_val, calibrated_val, threshold=threshold)
+    test_metrics_by_source = _metrics_by_source(
+        pd.DataFrame(
+            {
+                "source": test_df["source"].to_numpy(),
+                "y": y_test,
+                "prob": calibrated_test,
+            }
+        ),
+        threshold=threshold,
+    )
+
+    eval_metrics: dict[str, float] | None = None
+    eval_metrics_by_source: dict[str, dict[str, float]] = {}
+    if not eval_df.empty:
+        raw_eval = np.asarray(
+            model.predict_proba(eval_df[feature_names].to_numpy(dtype=float)),
+            dtype=float,
+        )[:, 1]
+        calibrated_eval = calibrator.transform(raw_eval)
+        y_eval = eval_df["is_readable"].astype(int).to_numpy()
+        eval_metrics = compute_metrics(y_eval, calibrated_eval, threshold=threshold)
+        eval_metrics_by_source = _metrics_by_source(
+            pd.DataFrame(
+                {
+                    "source": eval_df["source"].to_numpy(),
+                    "y": y_eval,
+                    "prob": calibrated_eval,
+                }
+            ),
+            threshold=threshold,
+        )
 
     importances = np.asarray(model.feature_importances_, dtype=float)
     order = np.argsort(importances)[::-1]
@@ -145,11 +201,15 @@ def train_model(
         "threshold_metric": params.threshold_metric,
         "feature_names": feature_names,
         "n_samples": int(len(frame)),
+        "n_eval_only": int(len(eval_df)),
         "n_train": int(len(train_df)),
         "n_val": int(len(val_df)),
         "n_test": int(len(test_df)),
         "val_metrics": val_metrics,
         "test_metrics": test_metrics,
+        "test_metrics_by_source": test_metrics_by_source,
+        "eval_metrics": eval_metrics,
+        "eval_metrics_by_source": eval_metrics_by_source,
         "feature_importance": dict(list(feature_importance.items())[:20]),
         "lightgbm_params": {
             "n_estimators": params.n_estimators,
@@ -179,4 +239,11 @@ def train_model(
         test_metrics["roc_auc"],
         test_metrics["ece"],
     )
+    if isinstance(eval_metrics, dict):
+        logger.info(
+            "External eval (%d samples): AUROC=%.3f, ECE=%.3f",
+            len(eval_df),
+            eval_metrics["roc_auc"],
+            eval_metrics["ece"],
+        )
     return metadata
