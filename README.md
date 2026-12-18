@@ -1,4 +1,4 @@
-# PrintSight — Barcode Readability Prediction
+# PrintSight - Barcode Readability Prediction
 
 An end-to-end ML project template for predicting whether a barcode image is **readable**, **fragile**, or **unreadable**, with a Streamlit app.
 
@@ -12,11 +12,11 @@ It is intentionally a **proxy** implementation: readability is assessed against 
   - `readable`: original decodes and at least 8/10 perturbation variants decode.
   - `fragile`: original decodes, but fewer than 8/10 variants decode.
   - `unreadable`: original does not decode.
-- Tabular feature extraction: image quality, blur, contrast, clipping, noise, geometry, decoder metadata, and a PPM proxy.
+- Tabular feature extraction: image quality, blur, contrast, clipping, noise, geometry, decoder metadata, a PPM proxy, and standards-inspired lighting diagnostics.
 - Grouped train/validation/test split by physical symbol, stratified by readability label and source.
 - LightGBM baseline, isotonic probability calibration, threshold selection, and evaluation metrics.
 - Model artifact + model card with calibration/evaluation metadata.
-- Streamlit app showing the deterministic decoder result separately from the ML reliability verdict.
+- Streamlit app showing the deterministic decoder result separately from the ML readability prediction, plus lighting diagnostics and simulation previews.
 - Offline build script, tests, lint/type checks, and CI.
 
 ## Repository layout
@@ -75,11 +75,11 @@ uv run streamlit run app/streamlit_app.py
 The app accepts an uploaded image and shows:
 
 1. Whether the reference decoder reads it now, plus payload/format/error.
-2. The ROI around the detected symbol.
-3. The ML reliability verdict and calibrated probability.
-4. Likely quality factors, such as blur, low contrast, glare/saturation, small symbol size, or rotation.
+2. The ROI around the detected symbol, optional lighting simulations, and illumination diagnostics: contrast, red-channel (~660 nm) contrast proxy, uneven lighting, directional gradients, interior clipping, and compact specular highlights. When a lighting simulation is selected, the assessment image itself is simulated before decoding and model inference, so the decoder and model results update for that simulated image.
+3. A separate decoder-independent ML prediction (`Readable` / `Unreadable`) and calibrated probability, shown even when the decoder fails so the two answers can be compared.
+4. Likely fragility factors, such as blur, low contrast, glare/saturation, uneven illumination, small symbol size, or rotation.
 
-The decoder result and model verdict are shown separately on purpose: the model is intended to distinguish **robust symbols from fragile ones**, not to pretend it is independent proof of what the decoder already computed.
+The decoder result and model prediction are shown as separate cards on purpose: the decoder reports what it can read now, while the model gives a decoder-independent readability prediction so disagreements can be inspected. Lighting diagnostics and simulations are standards-inspired proxies, not ISO/IEC 15416/15415 compliance grades.
 
 ## Data contract
 

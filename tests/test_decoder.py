@@ -55,6 +55,17 @@ def test_crop_roi_and_resize(barcode_factory) -> None:
     assert max(small.shape[:2]) == 100
 
 
+def test_decoder_library_exception_returns_no_result(monkeypatch) -> None:
+    import printsight.decoder as decoder_module
+
+    def fail(*args, **kwargs):
+        raise ValueError("Codeword length exceeds field maximum")
+
+    monkeypatch.setattr(decoder_module.zxingcpp, "read_barcodes", fail)
+    blank = np.full((100, 100, 3), 255, dtype=np.uint8)
+    assert decode_image(blank) == []
+
+
 def test_validate_image_errors() -> None:
     with pytest.raises(ValueError):
         validate_image(np.zeros((10, 10), dtype=np.float32))

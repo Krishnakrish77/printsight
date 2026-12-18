@@ -39,7 +39,7 @@ class LabelOutcome(BaseModel):
 class PredictionResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    verdict: Literal["Readable", "Fragile", "Unreadable"]
+    model_verdict: Literal["Readable", "Unreadable"]
     p_readable: float
     threshold: float
     decoded: bool

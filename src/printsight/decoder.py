@@ -124,23 +124,27 @@ def decode_image(
     cfg = config or DecoderConfig()
     arr = validate_image(image)
     resolved_formats = _resolve_formats(formats if formats is not None else cfg.formats)
-    if resolved_formats is not None:
-        results = zxingcpp.read_barcodes(
-            arr,
-            formats=resolved_formats,
-            try_rotate=cfg.try_rotate,
-            try_downscale=cfg.try_downscale,
-            try_invert=cfg.try_invert,
-            return_errors=cfg.return_errors,
-        )
-    else:
-        results = zxingcpp.read_barcodes(
-            arr,
-            try_rotate=cfg.try_rotate,
-            try_downscale=cfg.try_downscale,
-            try_invert=cfg.try_invert,
-            return_errors=cfg.return_errors,
-        )
+    try:
+        if resolved_formats is not None:
+            results = zxingcpp.read_barcodes(
+                arr,
+                formats=resolved_formats,
+                try_rotate=cfg.try_rotate,
+                try_downscale=cfg.try_downscale,
+                try_invert=cfg.try_invert,
+                return_errors=cfg.return_errors,
+            )
+        else:
+            results = zxingcpp.read_barcodes(
+                arr,
+                try_rotate=cfg.try_rotate,
+                try_downscale=cfg.try_downscale,
+                try_invert=cfg.try_invert,
+                return_errors=cfg.return_errors,
+            )
+    except (RuntimeError, ValueError):
+        # zxing-cpp can raise on pathological/perturbed images; treat as no decode.
+        return []
     height, width = arr.shape[:2]
     return [_to_decode_result(result, width, height) for result in results]
 

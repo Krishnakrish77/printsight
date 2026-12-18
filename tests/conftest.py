@@ -67,6 +67,13 @@ def tmp_settings(tmp_path: Path, base_settings: Settings) -> Settings:
             "min_child_samples": 1,
         }
     )
+    lighting = base_settings.lighting.model_copy(update={"augment_max_records": 0})
     return base_settings.model_copy(
-        update={"paths": paths, "generation": generation, "labeling": labeling, "training": training}
+        update={
+            "paths": paths,
+            "generation": generation,
+            "labeling": labeling,
+            "training": training,
+            "lighting": lighting,
+        }
     )

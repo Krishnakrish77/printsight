@@ -52,6 +52,11 @@ def explain_features(features: dict[str, float], *, decoded: bool) -> list[str]:
     glare = features.get("glare_fraction", float("nan"))
     clipped = features.get("clipped_fraction", float("nan"))
     rotation = features.get("abs_rotation", float("nan"))
+    specular = features.get("specular_highlight_fraction", float("nan"))
+    unevenness = features.get("illumination_unevenness", float("nan"))
+    gradient_x = features.get("shadow_gradient_x", float("nan"))
+    gradient_y = features.get("shadow_gradient_y", float("nan"))
+    red_contrast = features.get("red_channel_contrast", float("nan"))
 
     checks = [
         _reason_if(
@@ -83,6 +88,40 @@ def explain_features(features: dict[str, float], *, decoded: bool) -> list[str]:
             and clipped > 0.08
             and contrast < 120.0,
             "Clipping may be reducing usable tonal range.",
+        ),
+        _reason_if(
+            features,
+            "specular_highlight_fraction",
+            math.isfinite(specular) and specular > 0.01,
+            "Possible specular highlights or blown-out pixels over the symbol.",
+        ),
+        _reason_if(
+            features,
+            "illumination_unevenness",
+            math.isfinite(unevenness) and unevenness > 0.18,
+            "Uneven illumination across the symbol region.",
+        ),
+        _reason_if(
+            features,
+            "shadow_gradient_x",
+            math.isfinite(gradient_x) and abs(gradient_x) > 0.18,
+            "Directional shadow or brightness gradient across the symbol.",
+        ),
+        _reason_if(
+            features,
+            "shadow_gradient_y",
+            math.isfinite(gradient_y) and abs(gradient_y) > 0.18,
+            "Directional shadow or brightness gradient across the symbol.",
+        ),
+        _reason_if(
+            features,
+            "red_channel_contrast",
+            math.isfinite(red_contrast)
+            and math.isfinite(contrast)
+            and contrast >= 80.0
+            and red_contrast < contrast * 0.65,
+            "Red-channel (~660 nm) contrast is much lower than white-light contrast; "
+            "colored ink may read poorly under red illumination.",
         ),
         _reason_if(
             features,
@@ -139,13 +178,9 @@ class ReadabilityPredictor:
         raw_probability = float(np.asarray(self.model.predict_proba(row))[0, 1])
         p_readable = float(self.calibrator.transform(np.asarray([raw_probability]))[0])
 
-        verdict: Literal["Readable", "Fragile", "Unreadable"]
-        if not decoded:
-            verdict = "Unreadable"
-        elif p_readable >= self.threshold:
-            verdict = "Readable"
-        else:
-            verdict = "Fragile"
+        model_verdict: Literal["Readable", "Unreadable"] = (
+            "Readable" if p_readable >= self.threshold else "Unreadable"
+        )
 
         decoded_error: str | None = None
         if not decoded and primary is not None:
@@ -154,21 +189,38 @@ class ReadabilityPredictor:
             decoded_error = "No barcode candidate found"
 
         reasons = explain_features(features, decoded=decoded)
-        if verdict == "Readable":
-            reasons = ["Reference decoder succeeds and the model predicts robust readability."]
-        elif verdict == "Fragile":
+        if model_verdict == "Readable":
+            if decoded:
+                reasons = [
+                    "Reference decoder succeeds and the model predicts the symbol is reliably readable."
+                ]
+            else:
+                reasons = [
+                    "Model predicts readable despite the reference decoder failing to decode the symbol."
+                ]
+        else:
             reasons = [
                 reason
                 for reason in reasons
-                if reason != "Decoder succeeded and image-quality features are within typical ranges."
+                if reason
+                not in {
+                    "Decoder succeeded and image-quality features are within typical ranges.",
+                    "Reference decoder could not decode this image.",
+                }
             ]
-            reasons.append(
-                "Reference decoder succeeds now, but the model predicts fragility under "
-                "perturbation or scanner variation."
-            )
+            if decoded:
+                reasons.append(
+                    "Reference decoder succeeds now, but the model predicts the symbol is not "
+                    "reliably readable under perturbation or scanner variation."
+                )
+            else:
+                reasons.append(
+                    "Reference decoder failed to read the symbol and the model also predicts "
+                    "it is not reliably readable."
+                )
 
         return PredictionResult(
-            verdict=verdict,
+            model_verdict=model_verdict,
             p_readable=p_readable,
             threshold=self.threshold,
             decoded=decoded,

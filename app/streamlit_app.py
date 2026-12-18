@@ -14,6 +14,12 @@ from PIL import Image, ImageOps
 
 from printsight.config import Settings, load_settings
 from printsight.decoder import crop_roi, decode_image, primary_result, resize_max_side
+from printsight.lighting import (
+    LIGHTING_PRESETS,
+    analyze_lighting,
+    lighting_warnings,
+    simulate_lighting,
+)
 from printsight.modeling.predict import ReadabilityPredictor
 from printsight.schemas import DecodeResult, PredictionResult
 
@@ -55,17 +61,17 @@ html, body, .stApp {
 }
 
 .block-container {
-  padding-top: 2.1rem !important;
-  padding-bottom: 3rem !important;
+  padding-top: 1.2rem !important;
+  padding-bottom: 2rem !important;
   max-width: 1280px !important;
 }
 
 h1 {
-  font-size: clamp(2.35rem, 4.2vw, 3.8rem) !important;
+  font-size: clamp(1.85rem, 3.1vw, 2.7rem) !important;
   line-height: 1.02 !important;
   letter-spacing: -0.045em !important;
   font-weight: 800 !important;
-  margin-bottom: 0.25rem !important;
+  margin-bottom: 0.15rem !important;
   background: linear-gradient(105deg, #f8fbff 10%, #8ff3cf 48%, #8ecbff 92%);
   -webkit-background-clip: text !important;
   background-clip: text !important;
@@ -171,19 +177,19 @@ section[data-testid="stSidebar"] > div {
 /* Hero */
 .ps-hero {
   position: relative;
-  margin: 0.1rem 0 1.35rem;
-  padding: 0.2rem 0 0;
+  margin: 0.05rem 0 0.8rem;
+  padding: 0;
 }
 .ps-hero-eyebrow {
   display: flex;
   align-items: center;
   gap: 9px;
-  font-size: 0.68rem;
+  font-size: 0.64rem;
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--ps-mint);
-  margin-bottom: 0.7rem;
+  margin-bottom: 0.38rem;
 }
 .ps-hero-eyebrow::before {
   content: '';
@@ -193,10 +199,10 @@ section[data-testid="stSidebar"] > div {
 }
 .ps-lede {
   max-width: 760px;
-  margin: 0.35rem 0 0.9rem;
+  margin: 0.2rem 0 0.55rem;
   color: #a9bbd5;
-  font-size: 0.98rem;
-  line-height: 1.65;
+  font-size: 0.88rem;
+  line-height: 1.5;
 }
 .ps-chip-row { display: flex; flex-wrap: wrap; gap: 7px; }
 .ps-chip {
@@ -205,7 +211,7 @@ section[data-testid="stSidebar"] > div {
   gap: 6px;
   border: 1px solid var(--ps-border);
   border-radius: 999px;
-  padding: 5px 10px;
+  padding: 3px 8px;
   background: rgba(15, 23, 42, 0.45);
   color: var(--ps-muted);
   font-size: 0.66rem;
@@ -221,10 +227,14 @@ section[data-testid="stSidebar"] > div {
 .ps-chip--sky { border-color: rgba(125, 211, 252, 0.34); background: rgba(56, 189, 248, 0.08); color: var(--ps-sky); }
 
 /* Streamlit panels and controls */
-div[data-testid="stVerticalBlockBorderWrapper"] {
+div[data-testid="stVerticalBlock"].st-key-input_panel,
+div[data-testid="stVerticalBlock"].st-key-image_panel,
+div[data-testid="stVerticalBlock"].st-key-results_panel,
+div[data-testid="stVerticalBlock"].st-key-lighting_sweep_panel {
   background: linear-gradient(160deg, rgba(17, 27, 47, 0.78), rgba(10, 17, 32, 0.64)) !important;
   border: 1px solid var(--ps-border) !important;
   border-radius: 22px !important;
+  padding: 20px 22px 22px !important;
   box-shadow: 0 18px 55px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.025);
   backdrop-filter: blur(14px);
 }
@@ -246,6 +256,7 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
 [data-testid="stFileUploaderDropzone"] {
   border: 1px dashed rgba(125, 211, 252, 0.38) !important;
   border-radius: 17px !important;
+  padding: 14px 16px !important;
   background: linear-gradient(120deg, rgba(8, 15, 29, 0.68), rgba(13, 25, 43, 0.62)) !important;
   transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
 }
@@ -340,95 +351,68 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
   line-height: 1.5;
 }
 
-/* Result card */
-.ps-verdict {
-  position: relative;
-  overflow: hidden;
-  border-radius: 20px;
-  border: 1px solid color-mix(in srgb, var(--tone) 34%, transparent);
-  background:
-    radial-gradient(420px 160px at 15% 0%, color-mix(in srgb, var(--tone) 14%, transparent), transparent 75%),
-    linear-gradient(150deg, rgba(16, 26, 46, 0.88), rgba(7, 13, 25, 0.84));
-  padding: 18px 18px 14px;
-  animation: ps-rise 0.45s ease both;
-}
+/* Result tones */
 .ps-tone-green { --tone: #6ee7b7; }
 .ps-tone-amber { --tone: #fbbf24; }
 .ps-tone-red { --tone: #fb7185; }
 .ps-tone-sky { --tone: #7dd3fc; }
-.ps-verdict-main {
-  display: flex;
-  align-items: center;
-  gap: 17px;
+.ps-lighting-warnings {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: #b5c5dd;
+  font-size: 0.76rem;
+  line-height: 1.55;
 }
-.ps-ring {
-  flex: 0 0 auto;
-  width: 118px;
-  height: 118px;
-  border-radius: 50%;
-  background: conic-gradient(var(--tone) var(--p), rgba(148, 163, 184, 0.13) 0);
+.ps-result-grid {
   display: grid;
-  place-items: center;
-  box-shadow: 0 0 32px color-mix(in srgb, var(--tone) 24%, transparent);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
 }
-.ps-ring-inner {
-  width: 92px;
-  height: 92px;
-  border-radius: 50%;
-  background: #090f1d;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid rgba(148, 163, 184, 0.12);
+.ps-result-card {
+  border: 1px solid color-mix(in srgb, var(--tone) 30%, transparent);
+  border-radius: 16px;
+  padding: 14px 15px 14px;
+  background:
+    radial-gradient(260px 100px at 10% 0%, color-mix(in srgb, var(--tone) 11%, transparent), transparent 75%),
+    rgba(7, 13, 25, 0.55);
 }
-.ps-ring-inner strong {
-  font-size: 1.18rem;
-  font-weight: 800;
-  color: var(--tone);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.1;
-}
-.ps-ring-inner span {
-  margin-top: 4px;
-  font-size: 0.6rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ps-muted);
-}
-.ps-verdict-copy { min-width: 0; }
-.ps-eyebrow {
+.ps-result-label {
   font-size: 0.62rem;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.13em;
   text-transform: uppercase;
   color: var(--ps-muted);
-  margin-bottom: 5px;
-}
-.ps-verdict-title {
-  font-size: clamp(1.65rem, 2.6vw, 2.15rem);
-  font-weight: 800;
-  letter-spacing: -0.035em;
-  line-height: 1.05;
-  color: var(--tone);
   margin-bottom: 6px;
 }
-.ps-verdict-sub {
+.ps-result-title {
+  font-size: 1.42rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+  color: var(--tone);
+}
+.ps-result-sub {
+  margin-top: 6px;
   color: #a9bbd5;
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   line-height: 1.5;
 }
-.ps-verdict-foot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  margin-top: 14px;
-  padding-top: 11px;
-  border-top: 1px solid rgba(148, 163, 184, 0.13);
-  color: var(--ps-muted);
-  font-size: 0.7rem;
+.ps-meter {
+  height: 4px;
+  margin-top: 10px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  overflow: hidden;
 }
-.ps-verdict-foot strong { color: var(--ps-text); }
+.ps-meter span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tone);
+}
+@media (max-width: 900px) {
+  .ps-result-grid { grid-template-columns: 1fr; }
+}
 
 .ps-block { margin-top: 16px; }
 .ps-subhead {
@@ -486,6 +470,11 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
   border: 1px solid rgba(148, 163, 184, 0.18);
   box-shadow: 0 12px 35px rgba(0, 0, 0, 0.24);
 }
+.st-key-image_panel [data-testid="stImage"] img {
+  max-height: 320px;
+  width: 100%;
+  object-fit: contain;
+}
 [data-testid="stImageCaption"] { color: var(--ps-muted) !important; }
 [data-testid="stCodeBlock"] pre,
 pre {
@@ -516,7 +505,6 @@ pre {
 }
 @media (max-width: 900px) {
   .ps-steps { grid-template-columns: 1fr; }
-  .ps-verdict-main { align-items: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
@@ -561,12 +549,12 @@ def _inject_styles() -> None:
 def _format_metric(value: object, digits: int = 3) -> str:
     if isinstance(value, (int, float)) and math.isfinite(float(value)):
         return f"{value:.{digits}f}"
-    return "—"
+    return "-"
 
 
 def _format_trained(value: object) -> str:
     if not isinstance(value, str) or not value:
-        return "—"
+        return "-"
     return value.replace("T", " ")[:16] + " UTC"
 
 
@@ -628,14 +616,14 @@ def _render_hero() -> None:
             <div class="ps-hero">
               <div class="ps-hero-eyebrow">Calibrated readability engine</div>
               <p class="ps-lede">
-                Drop in a barcode photo and get a fast decoder verdict, a calibrated
-                robustness score, and the visual factors driving the decision.
+                Drop in a barcode photo to compare what the reference decoder can read
+                now with a separate ML readability prediction and lighting diagnostics.
               </p>
               <div class="ps-chip-row">
                 <span class="ps-chip">Reference decoder</span>
-                <span class="ps-chip">Perturbation panel</span>
+                <span class="ps-chip">ML readability prediction</span>
+                <span class="ps-chip">Lighting diagnostics</span>
                 <span class="ps-chip">LightGBM + isotonic calibration</span>
-                <span class="ps-chip">EAN · UPC · Code128 · QR</span>
               </div>
             </div>
             """
@@ -652,8 +640,9 @@ def _render_empty_state() -> None:
               <div class="ps-empty-kicker">Ready when you are</div>
               <div class="ps-empty-title">Upload a barcode image to assess read reliability</div>
               <p class="ps-empty-copy">
-                The app separates what the reference decoder can read right now from how
-                resilient the symbol looks under blur, glare, noise, rotation, and scale changes.
+                The app separates what the reference decoder reads right now from the
+                model's fragility prediction, then adds standards-inspired lighting diagnostics
+                and optional lighting simulations.
               </p>
               <div class="ps-steps">
                 <div class="ps-step">
@@ -707,11 +696,9 @@ def _draw_bbox(image: np.ndarray, bbox: tuple[float, float, float, float] | None
     return annotated
 
 
-def _verdict_tone(verdict: str) -> str:
+def _model_tone(verdict: str) -> str:
     if verdict == "Readable":
         return "green"
-    if verdict == "Fragile":
-        return "amber"
     return "red"
 
 
@@ -723,6 +710,65 @@ def _chip(label: str, value: str, tone: str = "") -> str:
     )
 
 
+def _decoder_subtitle(decoded_now: bool, primary: DecodeResult | None) -> str:
+    if decoded_now:
+        format_name = primary.format if primary is not None and primary.format else "barcode"
+        return f"{format_name} decoded"
+    if primary is not None:
+        error = primary.error_message or primary.error_type
+        if error:
+            return error
+        return "Candidate found but not decoded"
+    return "No barcode candidate detected"
+
+
+def _lighting_sweep(
+    settings: Settings,
+    original_image: np.ndarray,
+    predictor: ReadabilityPredictor | None,
+    *,
+    selected_condition: str,
+    current_prediction: PredictionResult | None,
+    current_decoded: bool,
+) -> dict[str, list[str]]:
+    conditions = ["original", *LIGHTING_PRESETS]
+    table: dict[str, list[str]] = {
+        "Lighting": [],
+        "Decoder": [],
+        "ML model": [],
+        "Probability": [],
+        "Active": [],
+    }
+    for condition in conditions:
+        if condition == selected_condition:
+            prediction = current_prediction
+            decoded = current_decoded
+        else:
+            simulated = (
+                original_image
+                if condition == "original"
+                else simulate_lighting(original_image, condition)
+            )
+            if predictor is not None:
+                prediction = predictor.predict(simulated)
+                decoded = prediction.decoded
+            else:
+                prediction = None
+                results = decode_image(simulated, config=settings.decoder)
+                primary = primary_result(results)
+                decoded = bool(primary is not None and primary.valid and primary.text)
+        table["Lighting"].append(
+            "Original" if condition == "original" else LIGHTING_PRESETS[condition]
+        )
+        table["Decoder"].append("Read" if decoded else "No read")
+        table["ML model"].append(prediction.model_verdict if prediction else "No model")
+        table["Probability"].append(
+            f"{prediction.p_readable * 100:.1f}%" if prediction is not None else "-"
+        )
+        table["Active"].append("●" if condition == selected_condition else "")
+    return table
+
+
 def _render_result(
     predictor: ReadabilityPredictor | None,
     prediction: PredictionResult | None,
@@ -730,67 +776,61 @@ def _render_result(
     decoded_now: bool,
     primary: DecodeResult | None,
 ) -> None:
-    if prediction is not None:
-        verdict = prediction.verdict
-        tone = _verdict_tone(verdict)
+    decoder_tone = "green" if decoded_now else "red"
+    decoder_title = "Read" if decoded_now else "No read"
+    decoder_sub = _decoder_subtitle(decoded_now, primary)
+
+    if predictor is not None and prediction is not None:
+        model_tone = _model_tone(prediction.model_verdict)
+        model_title = prediction.model_verdict
         probability = max(0.0, min(1.0, prediction.p_readable))
         percent = probability * 100.0
-        st.markdown(
-            textwrap.dedent(
-                f"""
-                <div class="ps-verdict ps-tone-{tone}">
-                  <div class="ps-verdict-main">
-                    <div class="ps-ring" style="--p: {percent:.1f}%;">
-                      <div class="ps-ring-inner">
-                        <strong>{percent:.1f}%</strong>
-                        <span>robust</span>
-                      </div>
-                    </div>
-                    <div class="ps-verdict-copy">
-                      <div class="ps-eyebrow">ML reliability verdict</div>
-                      <div class="ps-verdict-title">{escape(verdict)}</div>
-                      <div class="ps-verdict-sub">Calibrated probability of robust readability</div>
-                    </div>
-                  </div>
-                  <div class="ps-verdict-foot">
-                    <span>Decision threshold <strong>{prediction.threshold:.2f}</strong></span>
-                    <span>Reference decoder <strong>{"reads now" if decoded_now else "did not read"}</strong></span>
-                  </div>
-                </div>
-                """
-            ),
-            unsafe_allow_html=True,
+        model_sub = (
+            f"{percent:.1f}% readable probability · threshold {prediction.threshold:.2f}"
         )
-        chips = [
-            _chip("Reference decoder", "READ" if decoded_now else "NO READ", "green" if decoded_now else "red"),
-            _chip("Threshold", f"{prediction.threshold:.2f}", "sky"),
-        ]
-        if primary is not None and primary.format:
-            chips.append(_chip("Format", primary.format, "sky"))
-        if primary is not None and primary.rotation is not None:
-            chips.append(_chip("Rotation", f"{primary.rotation:.0f}°"))
-        st.markdown(f'<div class="ps-chip-row" style="margin-top:12px;">{"".join(chips)}</div>', unsafe_allow_html=True)
     else:
-        tone = "sky" if decoded_now else "red"
-        title = "Decoder read only" if decoded_now else "No model loaded"
-        copy = (
-            "The reference decoder found a barcode, but no ML model artifact is available."
-            if decoded_now
-            else "No barcode was decoded by the reference decoder."
-        )
-        st.markdown(
-            f'<div class="ps-note ps-note--{"info" if decoded_now else "error"} ps-tone-{tone}">'
-            f"<strong>{escape(title)}</strong><br>{escape(copy)}</div>",
-            unsafe_allow_html=True,
-        )
+        model_tone = "sky"
+        model_title = "No model"
+        percent = 0.0
+        model_sub = "Model artifact not loaded"
 
-    if prediction is not None and prediction.verdict != "Readable" and prediction.reasons:
-        reasons = "".join(f"<li>{escape(reason)}</li>" for reason in prediction.reasons)
-        st.markdown(
-            f'<div class="ps-block"><div class="ps-subhead">Likely factors</div>'
-            f'<ul class="ps-factors">{reasons}</ul></div>',
-            unsafe_allow_html=True,
-        )
+    st.markdown(
+        textwrap.dedent(
+            f"""
+            <div class="ps-result-grid">
+              <div class="ps-result-card ps-tone-{decoder_tone}">
+                <div class="ps-result-label">Decoder · zxing-cpp</div>
+                <div class="ps-result-title">{escape(decoder_title)}</div>
+                <div class="ps-result-sub">{escape(decoder_sub)}</div>
+              </div>
+              <div class="ps-result-card ps-tone-{model_tone}">
+                <div class="ps-result-label">ML model</div>
+                <div class="ps-result-title">{escape(model_title)}</div>
+                <div class="ps-result-sub">{escape(model_sub)}</div>
+                <div class="ps-meter"><span style="width: {percent:.1f}%;"></span></div>
+              </div>
+            </div>
+            """
+        ),
+        unsafe_allow_html=True,
+    )
+
+    if prediction is not None:
+        model_readable = prediction.model_verdict == "Readable"
+        if model_readable != decoded_now:
+            if model_readable:
+                disagreement = (
+                    "Decoder did not read the image, but the model predicts readable."
+                )
+            else:
+                disagreement = (
+                    "Decoder read the image, but the model predicts not reliably readable."
+                )
+            st.markdown(
+                f'<div class="ps-block"><div class="ps-note ps-note--info">'
+                f"<strong>Model vs decoder disagree</strong><br>{escape(disagreement)}</div></div>",
+                unsafe_allow_html=True,
+            )
 
     if primary is not None and decoded_now:
         st.markdown('<div class="ps-block"><div class="ps-subhead">Decoded payload</div></div>', unsafe_allow_html=True)
@@ -800,24 +840,23 @@ def _render_result(
             payload_chips.append(_chip("Format", primary.format, "green"))
         if primary.ec_level:
             payload_chips.append(_chip("Error correction", primary.ec_level, "amber"))
+        if primary.rotation is not None:
+            payload_chips.append(_chip("Rotation", f"{primary.rotation:.0f}°"))
         if primary.bbox is not None:
             _, _, bbox_w, bbox_h = primary.bbox
             payload_chips.append(_chip("Symbol box", f"{bbox_w:.0f} × {bbox_h:.0f} px"))
         if payload_chips:
             st.markdown(f'<div class="ps-chip-row">{"".join(payload_chips)}</div>', unsafe_allow_html=True)
-    elif primary is not None:
-        error = primary.error_message or primary.error_type
-        if error:
-            st.markdown(
-                f'<div class="ps-block"><div class="ps-note ps-note--error">'
-                f"<strong>Decoder detail</strong><br>{escape(error)}</div></div>",
-                unsafe_allow_html=True,
-            )
-    else:
+
+    if (
+        prediction is not None
+        and prediction.model_verdict == "Unreadable"
+        and prediction.reasons
+    ):
+        reasons = "".join(f"<li>{escape(reason)}</li>" for reason in prediction.reasons)
         st.markdown(
-            '<div class="ps-block"><div class="ps-note">'
-            "<strong>No candidate detected</strong><br>"
-            "No barcode region was detected in this image.</div></div>",
+            f'<div class="ps-block"><div class="ps-subhead">Likely factors</div>'
+            f'<ul class="ps-factors">{reasons}</ul></div>',
             unsafe_allow_html=True,
         )
 
@@ -827,7 +866,7 @@ def main() -> None:
         page_title="PrintSight",
         page_icon="🔎",
         layout="wide",
-        initial_sidebar_state="expanded",
+        initial_sidebar_state="collapsed",
     )
     _inject_styles()
     config_path = _config_path()
@@ -839,18 +878,41 @@ def main() -> None:
     with st.sidebar:
         _render_sidebar(predictor, model_path)
 
-    with st.container(border=True):
+    lighting_choice = "original"
+    with st.container(border=True, key="input_panel"):
         st.markdown('<div class="ps-kicker"><span>01</span> · Image input</div>', unsafe_allow_html=True)
-        uploaded = st.file_uploader(
-            "Upload a barcode image",
-            type=["png", "jpg", "jpeg", "bmp", "webp"],
-        )
+        upload_col, lighting_col = st.columns([1.15, 1.0], gap="medium")
+        with upload_col:
+            uploaded = st.file_uploader(
+                "Upload a barcode image",
+                type=["png", "jpg", "jpeg", "bmp", "webp"],
+            )
+        with lighting_col:
+            if uploaded is not None:
+                lighting_choice = st.selectbox(
+                    "Lighting condition for assessment",
+                    options=["original", *LIGHTING_PRESETS],
+                    format_func=lambda key: (
+                        "Original image (no simulation)"
+                        if key == "original"
+                        else f"Simulation: {LIGHTING_PRESETS[key]}"
+                    ),
+                    key="lighting_preset",
+                )
+                st.caption("The selected image is decoded and scored by the model.")
+            else:
+                st.caption("Upload an image to choose a lighting condition.")
 
     if uploaded is None:
         _render_empty_state()
         return
 
-    image = _load_uploaded_image(uploaded.getvalue(), settings.app.max_image_dimension)
+    original_image = _load_uploaded_image(uploaded.getvalue(), settings.app.max_image_dimension)
+    image = (
+        original_image
+        if lighting_choice == "original"
+        else simulate_lighting(original_image, lighting_choice)
+    )
     results = decode_image(image, config=settings.decoder)
     primary = primary_result(results)
     decoded_now = bool(primary is not None and primary.valid and primary.text)
@@ -859,30 +921,96 @@ def main() -> None:
     prediction = predictor.predict(image) if predictor is not None else None
     image_height, image_width = image.shape[:2]
     annotated = _draw_bbox(image, bbox)
+    lighting = analyze_lighting(image, bbox)
+    lighting_warnings_list = lighting_warnings(lighting)
 
     left, right = st.columns([1.08, 1.0], gap="large")
-    with left, st.container(border=True):
+    with left, st.container(border=True, key="image_panel"):
         st.markdown('<div class="ps-kicker"><span>02</span> · Image inspection</div>', unsafe_allow_html=True)
-        if bbox is not None:
-            tabs = st.tabs(["Annotated", "Original", "Symbol ROI"])
-            with tabs[0]:
-                st.image(cv2.cvtColor(annotated, cv2.COLOR_BGR2RGB), use_container_width=True)
-            with tabs[1]:
-                st.image(cv2.cvtColor(image, cv2.COLOR_BGR2RGB), use_container_width=True)
-            with tabs[2]:
-                st.image(cv2.cvtColor(roi, cv2.COLOR_BGR2RGB), use_container_width=True)
-        else:
-            st.image(cv2.cvtColor(image, cv2.COLOR_BGR2RGB), use_container_width=True)
         meta_chips = [_chip("Resolution", f"{image_width} × {image_height} px")]
+        meta_chips.append(
+            _chip(
+                "Assessment",
+                "Original" if lighting_choice == "original" else LIGHTING_PRESETS[lighting_choice],
+                "sky" if lighting_choice == "original" else "amber",
+            )
+        )
         if primary is not None and primary.format:
             meta_chips.append(_chip("Detected format", primary.format, "sky" if decoded_now else "red"))
         if bbox is not None:
             meta_chips.append(_chip("ROI", f"{bbox[2]:.0f} × {bbox[3]:.0f} px", "green"))
-        st.markdown(f'<div class="ps-image-meta">{"".join(meta_chips)}</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="ps-image-meta" style="margin:0 0 8px;">{"".join(meta_chips)}</div>', unsafe_allow_html=True)
+        if bbox is not None:
+            tabs = st.tabs(["Annotated", "Original upload", "Symbol ROI"])
+            with tabs[0]:
+                st.image(cv2.cvtColor(annotated, cv2.COLOR_BGR2RGB), use_container_width=True)
+            with tabs[1]:
+                st.image(cv2.cvtColor(original_image, cv2.COLOR_BGR2RGB), use_container_width=True)
+            with tabs[2]:
+                st.image(cv2.cvtColor(roi, cv2.COLOR_BGR2RGB), use_container_width=True)
+        else:
+            tabs = st.tabs(["Assessment image", "Original upload"])
+            with tabs[0]:
+                st.image(cv2.cvtColor(image, cv2.COLOR_BGR2RGB), use_container_width=True)
+            with tabs[1]:
+                st.image(cv2.cvtColor(original_image, cv2.COLOR_BGR2RGB), use_container_width=True)
+        if lighting_choice != "original":
+            st.caption(
+                f"Annotated and diagnostics use the active simulation: "
+                f"{LIGHTING_PRESETS[lighting_choice]}."
+            )
+        lighting_chips = [
+            _chip("White contrast", f"{lighting.gray_contrast:.0f}"),
+            _chip("660 nm contrast", f"{lighting.red_channel_contrast:.0f}", "sky"),
+            _chip("Uneven light", f"{lighting.illumination_unevenness:.2f}"),
+            _chip("Highlights", f"{lighting.specular_highlight_fraction * 100:.1f}%", "amber" if lighting.specular_highlight_fraction > 0.01 else ""),
+            _chip("Clipping", f"{(lighting.clipped_high_fraction + lighting.clipped_low_fraction) * 100:.1f}%", "amber" if max(lighting.clipped_high_fraction, lighting.clipped_low_fraction) > 0.08 else ""),
+        ]
+        st.markdown(
+            '<div class="ps-block"><div class="ps-subhead">Lighting diagnostics · standards-inspired proxies</div>'
+            f'<div class="ps-chip-row">{"".join(lighting_chips)}</div></div>',
+            unsafe_allow_html=True,
+        )
+        if lighting_warnings_list:
+            warning_items = "".join(f"<li>{escape(item)}</li>" for item in lighting_warnings_list)
+            st.markdown(
+                f'<div class="ps-note ps-note--info" style="margin-top:8px;">'
+                f'<strong>Lighting observations</strong>'
+                f'<ul class="ps-lighting-warnings">{warning_items}</ul></div>',
+                unsafe_allow_html=True,
+            )
+        st.badge(
+            "ℹ ISO/IEC 15416 / 15415",
+            color="gray",
+            help=(
+                "ISO/IEC 15416 and 15415 define controlled 45°/0° verification optics, aperture, "
+                "and calibrated reflectance. These diagnostics and simulations are illustrative "
+                "proxies, not compliance grades."
+            ),
+        )
 
-    with right, st.container(border=True):
-        st.markdown('<div class="ps-kicker"><span>03</span> · Readability assessment</div>', unsafe_allow_html=True)
+    with right, st.container(border=True, key="results_panel"):
+        st.markdown('<div class="ps-kicker"><span>03</span> · Results</div>', unsafe_allow_html=True)
         _render_result(predictor, prediction, decoded_now=decoded_now, primary=primary)
+
+    with st.container(border=True, key="lighting_sweep_panel"):
+        st.markdown(
+            '<div class="ps-kicker"><span>04</span> · Lighting reliability sweep</div>',
+            unsafe_allow_html=True,
+        )
+        st.caption(
+            "Decoder and ML prediction for each simulated lighting condition, starting from "
+            "the uploaded image. The active row matches the selected assessment condition."
+        )
+        sweep = _lighting_sweep(
+            settings,
+            original_image,
+            predictor,
+            selected_condition=lighting_choice,
+            current_prediction=prediction,
+            current_decoded=decoded_now,
+        )
+        st.dataframe(sweep, use_container_width=True, hide_index=True)
 
     if prediction is not None:
         with st.expander("Feature snapshot"):

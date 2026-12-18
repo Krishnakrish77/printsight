@@ -8,6 +8,7 @@ import cv2
 import numpy as np
 from numpy.typing import NDArray
 
+from .lighting import LIGHTING_FEATURE_NAMES, analyze_lighting
 from .schemas import DecodeResult
 
 ImageArray = NDArray[Any]
@@ -46,6 +47,7 @@ FEATURE_NAMES: tuple[str, ...] = (
     "is_2d",
     "is_1d",
     "ppm_proxy",
+    *LIGHTING_FEATURE_NAMES,
 )
 
 _MATRIX_FORMATS = {"QR Code", "Data Matrix", "Aztec", "PDF417", "MaxiCode"}
@@ -148,6 +150,8 @@ def extract_features(
     if fmt in _PPM_MODULES and bbox is not None and bbox_w > 0:
         ppm_proxy = float(bbox_w / _PPM_MODULES[fmt])
 
+    lighting = analyze_lighting(arr, bbox)
+
     values = {
         "width": float(width),
         "height": float(height),
@@ -182,5 +186,6 @@ def extract_features(
         "is_2d": is_2d,
         "is_1d": is_1d,
         "ppm_proxy": ppm_proxy,
+        **lighting.as_features(),
     }
     return {name: _finite(values[name]) for name in FEATURE_NAMES}

@@ -80,6 +80,21 @@ class TrainingConfig(BaseModel):
     threshold_metric: str = "f1"
 
 
+class LightingConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    augment_conditions: list[str] = Field(
+        default_factory=lambda: [
+            "white_diffuse",
+            "red_660nm",
+            "side_45",
+            "glare",
+            "low_light",
+        ]
+    )
+    augment_max_records: int = 300
+
+
 class IngestConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -91,7 +106,7 @@ class IngestConfig(BaseModel):
 class AppConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    title: str = "PrintSight — Barcode Readability"
+    title: str = "PrintSight - Barcode Readability"
     max_image_dimension: int = 1600
 
 
@@ -104,6 +119,7 @@ class Settings(BaseModel):
     labeling: LabelingConfig = Field(default_factory=LabelingConfig)
     generation: GenerationConfig = Field(default_factory=GenerationConfig)
     training: TrainingConfig = Field(default_factory=TrainingConfig)
+    lighting: LightingConfig = Field(default_factory=LightingConfig)
     ingest: IngestConfig = Field(default_factory=IngestConfig)
     app: AppConfig = Field(default_factory=AppConfig)
 

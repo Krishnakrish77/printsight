@@ -18,6 +18,8 @@ def test_feature_schema_is_stable(barcode_factory) -> None:
     assert all(not math.isinf(value) for value in features.values())
     assert features["decoded"] == 1.0
     assert features["contrast_p99_p01"] > 50.0
+    assert features["red_channel_contrast"] > 50.0
+    assert features["specular_highlight_fraction"] < 0.05
 
 
 def test_no_decode_features_are_nan_for_bbox() -> None:

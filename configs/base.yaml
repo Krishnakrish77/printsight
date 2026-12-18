@@ -59,11 +59,20 @@ training:
   random_state: 42
   threshold_metric: balanced_accuracy
 
+lighting:
+  augment_conditions:
+    - white_diffuse
+    - red_660nm
+    - side_45
+    - glare
+    - low_light
+  augment_max_records: 300
+
 ingest:
   max_deal: 1500
   max_lovasoa: 600
   max_dynamsoft_existing: 170
 
 app:
-  title: "PrintSight — Barcode Readability"
+  title: "PrintSight - Barcode Readability"
   max_image_dimension: 1600
