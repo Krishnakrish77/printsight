@@ -37,10 +37,21 @@ def _reason_if(features: dict[str, float], key: str, predicate: bool, message: s
     return None
 
 
+def _skew_degrees(rotation: float) -> float:
+    """Return the angular deviation from the nearest 90-degree orientation."""
+    angle = abs(rotation) % 90.0
+    return min(angle, 90.0 - angle)
+
+
 def explain_features(features: dict[str, float], *, decoded: bool) -> list[str]:
     reasons: list[str] = []
     if not decoded:
         reasons.append("Reference decoder could not decode this image.")
+
+    contrast = features.get("contrast_p99_p01", float("nan"))
+    glare = features.get("glare_fraction", float("nan"))
+    clipped = features.get("clipped_fraction", float("nan"))
+    rotation = features.get("abs_rotation", float("nan"))
 
     checks = [
         _reason_if(
@@ -52,20 +63,26 @@ def explain_features(features: dict[str, float], *, decoded: bool) -> list[str]:
         _reason_if(
             features,
             "contrast_p99_p01",
-            features.get("contrast_p99_p01", float("nan")) < 80.0,
+            math.isfinite(contrast) and contrast < 80.0,
             "Low contrast between bars and background.",
         ),
         _reason_if(
             features,
             "glare_fraction",
-            features.get("glare_fraction", float("nan")) > 0.02,
-            "Possible glare or saturated highlights over the symbol.",
+            math.isfinite(glare)
+            and math.isfinite(contrast)
+            and glare > 0.02
+            and contrast < 140.0,
+            "Possible glare or saturated highlights reducing contrast.",
         ),
         _reason_if(
             features,
             "clipped_fraction",
-            features.get("clipped_fraction", float("nan")) > 0.08,
-            "A large share of pixels is clipped.",
+            math.isfinite(clipped)
+            and math.isfinite(contrast)
+            and clipped > 0.08
+            and contrast < 120.0,
+            "Clipping may be reducing usable tonal range.",
         ),
         _reason_if(
             features,
@@ -82,7 +99,7 @@ def explain_features(features: dict[str, float], *, decoded: bool) -> list[str]:
         _reason_if(
             features,
             "abs_rotation",
-            features.get("abs_rotation", float("nan")) > 15.0,
+            math.isfinite(rotation) and _skew_degrees(rotation) > 15.0,
             "Barcode is rotated significantly.",
         ),
     ]
@@ -137,7 +154,9 @@ class ReadabilityPredictor:
             decoded_error = "No barcode candidate found"
 
         reasons = explain_features(features, decoded=decoded)
-        if verdict == "Fragile":
+        if verdict == "Readable":
+            reasons = ["Reference decoder succeeds and the model predicts robust readability."]
+        elif verdict == "Fragile":
             reasons = [
                 reason
                 for reason in reasons
