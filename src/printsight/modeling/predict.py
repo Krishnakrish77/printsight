@@ -1,0 +1,169 @@
+from __future__ import annotations
+
+import math
+from pathlib import Path
+from typing import Any, Literal
+
+import joblib
+import numpy as np
+from numpy.typing import NDArray
+
+from ..config import DecoderConfig
+from ..decoder import decode_image, primary_result
+from ..features import extract_features
+from ..schemas import PredictionResult
+
+ImageArray = NDArray[Any]
+
+
+def load_artifact(path: str | Path) -> dict[str, Any]:
+    artifact_path = Path(path)
+    if not artifact_path.is_file():
+        raise FileNotFoundError(f"Model artifact not found: {artifact_path}")
+    artifact = joblib.load(artifact_path)
+    if not isinstance(artifact, dict):
+        raise ValueError("Model artifact must be a dictionary")
+    required = {"model", "calibrator", "feature_names", "threshold", "metadata"}
+    missing = required - set(artifact)
+    if missing:
+        raise ValueError(f"Model artifact is missing keys: {sorted(missing)}")
+    return artifact
+
+
+def _reason_if(features: dict[str, float], key: str, predicate: bool, message: str) -> str | None:
+    value = features.get(key, float("nan"))
+    if math.isfinite(value) and predicate:
+        return message
+    return None
+
+
+def explain_features(features: dict[str, float], *, decoded: bool) -> list[str]:
+    reasons: list[str] = []
+    if not decoded:
+        reasons.append("Reference decoder could not decode this image.")
+
+    checks = [
+        _reason_if(
+            features,
+            "blur_score",
+            features.get("blur_score", float("nan")) < 0.15,
+            "Image looks soft or blurry.",
+        ),
+        _reason_if(
+            features,
+            "contrast_p99_p01",
+            features.get("contrast_p99_p01", float("nan")) < 80.0,
+            "Low contrast between bars and background.",
+        ),
+        _reason_if(
+            features,
+            "glare_fraction",
+            features.get("glare_fraction", float("nan")) > 0.02,
+            "Possible glare or saturated highlights over the symbol.",
+        ),
+        _reason_if(
+            features,
+            "clipped_fraction",
+            features.get("clipped_fraction", float("nan")) > 0.08,
+            "A large share of pixels is clipped.",
+        ),
+        _reason_if(
+            features,
+            "ppm_proxy",
+            features.get("ppm_proxy", float("nan")) < 2.0,
+            "Barcode appears small relative to its module count.",
+        ),
+        _reason_if(
+            features,
+            "bbox_w",
+            features.get("bbox_w", float("nan")) < 80.0,
+            "Barcode region is small in the image.",
+        ),
+        _reason_if(
+            features,
+            "abs_rotation",
+            features.get("abs_rotation", float("nan")) > 15.0,
+            "Barcode is rotated significantly.",
+        ),
+    ]
+    reasons.extend(reason for reason in checks if reason)
+
+    if decoded and not reasons:
+        reasons.append("Decoder succeeded and image-quality features are within typical ranges.")
+    if not decoded and len(reasons) == 1:
+        reasons.append("No single dominant image-quality cause was detected.")
+    return reasons
+
+
+class ReadabilityPredictor:
+    def __init__(self, artifact: dict[str, Any], decoder_config: DecoderConfig | None = None) -> None:
+        self.artifact = artifact
+        self.model = artifact["model"]
+        self.calibrator = artifact["calibrator"]
+        self.feature_names: list[str] = list(artifact["feature_names"])
+        self.threshold = float(artifact["threshold"])
+        self.decoder_config = decoder_config or DecoderConfig()
+
+    @classmethod
+    def from_path(
+        cls,
+        model_path: str | Path,
+        decoder_config: DecoderConfig | None = None,
+    ) -> ReadabilityPredictor:
+        return cls(load_artifact(model_path), decoder_config=decoder_config)
+
+    def predict(self, image: ImageArray) -> PredictionResult:
+        results = decode_image(image, config=self.decoder_config)
+        primary = primary_result(results)
+        decoded = bool(primary is not None and primary.valid and primary.text)
+        features = extract_features(image, results)
+
+        row = np.asarray([[features.get(name, float("nan")) for name in self.feature_names]])
+        raw_probability = float(np.asarray(self.model.predict_proba(row))[0, 1])
+        p_readable = float(self.calibrator.transform(np.asarray([raw_probability]))[0])
+
+        verdict: Literal["Readable", "Fragile", "Unreadable"]
+        if not decoded:
+            verdict = "Unreadable"
+        elif p_readable >= self.threshold:
+            verdict = "Readable"
+        else:
+            verdict = "Fragile"
+
+        decoded_error: str | None = None
+        if not decoded and primary is not None:
+            decoded_error = primary.error_message or primary.error_type
+        elif not decoded:
+            decoded_error = "No barcode candidate found"
+
+        reasons = explain_features(features, decoded=decoded)
+        if verdict == "Fragile":
+            reasons = [
+                reason
+                for reason in reasons
+                if reason != "Decoder succeeded and image-quality features are within typical ranges."
+            ]
+            reasons.append(
+                "Reference decoder succeeds now, but the model predicts fragility under "
+                "perturbation or scanner variation."
+            )
+
+        return PredictionResult(
+            verdict=verdict,
+            p_readable=p_readable,
+            threshold=self.threshold,
+            decoded=decoded,
+            decoded_text=primary.text if primary is not None else None,
+            decoded_format=primary.format if primary is not None else None,
+            decoded_error=decoded_error,
+            reasons=reasons,
+            features=features,
+        )
+
+
+def predict_image(
+    image: ImageArray,
+    artifact: dict[str, Any],
+    decoder_config: DecoderConfig | None = None,
+) -> PredictionResult:
+    return ReadabilityPredictor(artifact, decoder_config=decoder_config).predict(image)

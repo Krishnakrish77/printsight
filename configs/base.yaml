@@ -1,0 +1,63 @@
+project:
+  name: printsight
+  seed: 42
+
+paths:
+  raw_dir: data/raw
+  processed_dir: data/processed
+  artifacts_dir: artifacts
+  manifest_path: data/raw/manifest.jsonl
+  dataset_path: data/processed/dataset.csv
+  splits_path: data/processed/splits.json
+  model_path: artifacts/model.joblib
+  model_card_path: artifacts/model_card.json
+
+decoder:
+  formats: []
+  try_rotate: true
+  try_downscale: true
+  try_invert: true
+  return_errors: true
+
+labeling:
+  min_robust_successes: 8
+  perturbations:
+    - downscale_0.75
+    - downscale_0.5
+    - blur_1.0
+    - blur_2.0
+    - jpeg_35
+    - jpeg_15
+    - rotate_7
+    - contrast_0.6
+    - noise_8
+    - glare
+
+generation:
+  num_symbols: 200
+  formats:
+    - EAN13
+    - Code128
+    - QRCode
+  canvas_size: 800
+  barcode_width_fraction: [0.30, 0.80]
+  blur_sigma_range: [0.0, 2.0]
+  contrast_range: [0.35, 1.0]
+  noise_sigma_range: [0.0, 10.0]
+  jpeg_quality_range: [20, 95]
+  rotation_degrees: [-8.0, 8.0]
+  glare_probability: 0.25
+
+training:
+  val_fraction: 0.15
+  test_fraction: 0.15
+  n_estimators: 200
+  learning_rate: 0.05
+  num_leaves: 31
+  min_child_samples: 10
+  random_state: 42
+  threshold_metric: balanced_accuracy
+
+app:
+  title: "PrintSight — Barcode Readability"
+  max_image_dimension: 1600

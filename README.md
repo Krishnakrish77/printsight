@@ -1,0 +1,135 @@
+# PrintSight — Barcode Readability Prediction
+
+An end-to-end ML project template for predicting whether a barcode image is **readable**, **fragile**, or **unreadable**, with a Streamlit app.
+
+It is intentionally a **proxy** implementation: readability is assessed against a reference decoder (`zxing-cpp`) and a deterministic perturbation panel. It does not claim to represent every physical scanner or replace ISO/IEC verification.
+
+The research and product plan is in [barcode-reliability-plan.md](barcode-reliability-plan.md).
+
+## What is implemented
+
+- Synthetic barcode generation across EAN-13, Code 128, and QR.
+- Reference decoding with `zxing-cpp` and ROI extraction.
+- Proxy labeling:
+  - `readable`: original decodes and at least 8/10 perturbation variants decode.
+  - `fragile`: original decodes, but fewer than 8/10 variants decode.
+  - `unreadable`: original does not decode.
+- Tabular feature extraction: image quality, blur, contrast, clipping, noise, geometry, decoder metadata, and a PPM proxy.
+- Grouped train/validation/test split by physical symbol.
+- LightGBM baseline, isotonic probability calibration, threshold selection, and evaluation metrics.
+- Model artifact + model card with calibration/evaluation metadata.
+- Streamlit app showing the deterministic decoder result separately from the ML reliability verdict.
+- Offline build script, tests, lint/type checks, and CI.
+
+## Repository layout
+
+```text
+app/streamlit_app.py             Streamlit UI
+configs/base.yaml                Paths, decoder, labeling, generation, training settings
+src/printsight/
+  config.py                      Pydantic config loader
+  decoder.py                     zxing-cpp wrapper + ROI helpers
+  perturbations.py               Deterministic degradation panel
+  labeling.py                    Proxy label generation
+  features.py                    Fixed-order numeric feature vector
+  data/generate.py               Synthetic image generator
+  data/prepare.py                Labeling + feature extraction → dataset.csv
+  modeling/split.py              Grouped splits
+  modeling/calibration.py        Isotonic calibrator
+  modeling/metrics.py            AUROC/AUPRC/Brier/ECE/false-safe metrics
+  modeling/train.py              Training + artifact/model card
+  modeling/predict.py            Inference + explanation heuristics
+scripts/build_model.py           Generate → prepare → train pipeline
+tests/                           Unit and end-to-end tests
+```
+
+## Quickstart
+
+Requirements: Python 3.11–3.14 and [`uv`](https://docs.astral.sh/uv/). `uv` creates and manages `.venv`.
+
+```bash
+uv sync --extra dev --extra app
+
+# 1. Generate, label, prepare, train, and calibrate
+uv run python scripts/build_model.py
+
+# 2. Run the app
+uv run streamlit run app/streamlit_app.py
+```
+
+Or use Make targets:
+
+```bash
+make install
+make train
+make app
+```
+
+## App behavior
+
+The app accepts an uploaded image and shows:
+
+1. Whether the reference decoder reads it now, plus payload/format/error.
+2. The ROI around the detected symbol.
+3. The ML reliability verdict and calibrated probability.
+4. Likely quality factors, such as blur, low contrast, glare/saturation, small symbol size, or rotation.
+
+The decoder result and model verdict are shown separately on purpose: the model is intended to distinguish **robust symbols from fragile ones**, not to pretend it is independent proof of what the decoder already computed.
+
+## Data contract
+
+`data/raw/manifest.jsonl` contains one JSON object per image:
+
+```json
+{
+  "sample_id": "syn_000000",
+  "symbol_id": "symbol_000000",
+  "image_path": "data/raw/syn_000000.png",
+  "format": "EAN13",
+  "payload": "1234567890128",
+  "source": "synthetic",
+  "severity": "mild",
+  "seed": 12345
+}
+```
+
+To use real photos, place images in `data/raw/` and add matching manifest records. A `symbol_id` must identify one physical symbol; all captures of that symbol stay in the same split.
+
+`data/processed/dataset.csv` contains metadata, label fields, and the fixed feature columns listed in `printsight.features.FEATURE_NAMES`.
+
+`artifacts/model.joblib` contains the fitted model, calibrator, feature schema, threshold, and metadata. `artifacts/model_card.json` is a human-readable training/evaluation record.
+
+## Configuration
+
+Edit `configs/base.yaml` to change:
+
+- input/output paths,
+- decoder options and allowed formats,
+- perturbation panel and `min_robust_successes`,
+- synthetic generation ranges,
+- split fractions and LightGBM parameters.
+
+## Quality checks
+
+```bash
+make lint
+make typecheck
+make test
+make check
+```
+
+The test suite covers decoder behavior, perturbation determinism, label thresholds, feature schema stability, grouped splitting, calibration/metrics, the training/inference round trip, and a Streamlit smoke test.
+
+## Running from the repository
+
+No container build is required. Clone the repo, run `uv sync --extra dev --extra app`, build the model with the script, and run Streamlit. Trained artifacts stay in `artifacts/` and are gitignored; the app loads `artifacts/model.joblib` from the repository root.
+
+## Honest limitations and next steps
+
+- Labels are a **proxy**, not repeated physical scanner outcomes.
+- Synthetic images can leak generator artifacts; add 100–200 real phone photos and evaluate on held-out capture sessions.
+- The initial model uses tabular features + LightGBM; add a CNN on the ROI only after establishing the baseline.
+- 2D-specific features such as unused error-correction margin and module-error maps are not yet implemented.
+- This is not an ISO/IEC verifier or a compliance-grade print-quality system.
+
+The next ML upgrade is to replace synthetic proxy labels with scanner-panel labels collected under the protocol in [barcode-reliability-plan.md](barcode-reliability-plan.md).
