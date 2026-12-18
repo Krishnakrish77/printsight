@@ -4,8 +4,6 @@ An end-to-end ML project template for predicting whether a barcode image is **re
 
 It is intentionally a **proxy** implementation: readability is assessed against a reference decoder (`zxing-cpp`) and a deterministic perturbation panel. It does not claim to represent every physical scanner or replace ISO/IEC verification.
 
-The research and product plan is in [barcode-reliability-plan.md](barcode-reliability-plan.md).
-
 ## What is implemented
 
 - Synthetic barcode generation across EAN-13, Code 128, and QR.
@@ -123,13 +121,3 @@ The test suite covers decoder behavior, perturbation determinism, label threshol
 ## Running from the repository
 
 No container build is required. Clone the repo, run `uv sync --extra dev --extra app`, build the model with the script, and run Streamlit. Trained artifacts stay in `artifacts/` and are gitignored; the app loads `artifacts/model.joblib` from the repository root.
-
-## Honest limitations and next steps
-
-- Labels are a **proxy**, not repeated physical scanner outcomes.
-- Synthetic images can leak generator artifacts; add 100–200 real phone photos and evaluate on held-out capture sessions.
-- The initial model uses tabular features + LightGBM; add a CNN on the ROI only after establishing the baseline.
-- 2D-specific features such as unused error-correction margin and module-error maps are not yet implemented.
-- This is not an ISO/IEC verifier or a compliance-grade print-quality system.
-
-The next ML upgrade is to replace synthetic proxy labels with scanner-panel labels collected under the protocol in [barcode-reliability-plan.md](barcode-reliability-plan.md).
