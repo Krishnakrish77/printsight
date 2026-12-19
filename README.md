@@ -17,7 +17,7 @@ It is intentionally a **proxy** implementation: labels come from a reference dec
 - Lighting-conditioned training augmentation: selected training images are also prepared under simulated white-diffuse, red-660nm, oblique-side, specular-glare, and low-light conditions while keeping the same `symbol_id`.
 - Grouped train/validation/test split by physical symbol, stratified by readability label and source.
 - LightGBM binary classifier, isotonic probability calibration, threshold selection, and evaluation metrics.
-- Model artifact + model card with calibration/evaluation metadata and per-source metrics.
+- Model artifact + model card with calibration/evaluation metadata and per-source metrics; the trained model and card are committed for deployment.
 - Streamlit app showing a decoder card and ML prediction card separately, with a lighting-condition selector, diagnostics, lighting reliability sweep, and feature snapshot.
 - Offline build script, tests, lint/type checks, and CI.
 
@@ -111,7 +111,7 @@ To use real photos, place images in `data/raw/` and add matching manifest record
 
 `data/processed/dataset.csv` contains metadata, label fields, `lighting_condition`, and the fixed feature columns listed in `printsight.features.FEATURE_NAMES`. Lighting-augmented rows have sample IDs suffixed with `__light_<condition>` and share the original `symbol_id`.
 
-`artifacts/model.joblib` contains the fitted model, calibrator, feature schema, threshold, and metadata. `artifacts/model_card.json` is a human-readable training/evaluation record.
+`artifacts/model.joblib` contains the fitted model, calibrator, feature schema, threshold, and metadata. `artifacts/model_card.json` is a human-readable training/evaluation record. Both are tracked so Streamlit Community Cloud can load the model without training; raw data and intermediate datasets remain gitignored.
 
 ## Configuration
 
@@ -138,4 +138,4 @@ The test suite covers decoder behavior, perturbation determinism, label threshol
 
 ## Running from the repository
 
-No container build is required. Clone the repo, run `uv sync --extra dev --extra app`, build the model with the script, and run Streamlit. Trained artifacts stay in `artifacts/` and are gitignored; the app loads `artifacts/model.joblib` from the repository root.
+No container build is required. Clone the repo, run `uv sync --extra dev --extra app`, build the model with the script, and run Streamlit. `artifacts/model.joblib` and `artifacts/model_card.json` are committed so the deployed app loads the trained model directly; datasets and other files under `artifacts/` stay gitignored.

@@ -21,6 +21,8 @@ data/processed/*
 data/external/
 artifacts/*
 !artifacts/.gitkeep
+!artifacts/model.joblib
+!artifacts/model_card.json
 
 # Streamlit and local secrets
 .streamlit/secrets.toml

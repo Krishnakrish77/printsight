@@ -1,0 +1,366 @@
+{
+  "model_version": "0.1.0",
+  "created_at": "2026-12-18T16:17:52.234000+00:00",
+  "label_definition": "readable = original decodes and at least min_robust_successes perturbation panel variants decode with the same payload; fragile = original decodes but fewer variants decode; unreadable = original does not decode",
+  "threshold": 0.58,
+  "threshold_metric": "balanced_accuracy",
+  "feature_names": [
+    "width",
+    "height",
+    "aspect_ratio",
+    "min_dim",
+    "megapixels",
+    "gray_mean",
+    "gray_std",
+    "gray_p01",
+    "gray_p50",
+    "gray_p99",
+    "contrast_p99_p01",
+    "dark_fraction",
+    "bright_fraction",
+    "clipped_fraction",
+    "glare_fraction",
+    "laplacian_var",
+    "blur_score",
+    "sobel_mean",
+    "edge_density",
+    "noise_estimate",
+    "decoded",
+    "num_results",
+    "bbox_x",
+    "bbox_y",
+    "bbox_w",
+    "bbox_h",
+    "bbox_area_ratio",
+    "bbox_aspect_ratio",
+    "abs_rotation",
+    "ec_level_code",
+    "is_2d",
+    "is_1d",
+    "ppm_proxy",
+    "red_channel_contrast",
+    "red_gray_contrast_delta",
+    "illumination_unevenness",
+    "shadow_gradient_x",
+    "shadow_gradient_y",
+    "clipped_high_fraction",
+    "clipped_low_fraction",
+    "specular_highlight_fraction"
+  ],
+  "n_samples": 4487,
+  "n_eval_only": 303,
+  "n_train": 2949,
+  "n_val": 587,
+  "n_test": 648,
+  "val_metrics": {
+    "n": 587.0,
+    "prevalence_readable": 0.5911413969335605,
+    "roc_auc": 0.9655799711815563,
+    "pr_auc": 0.9675616935638128,
+    "brier": 0.06629082262973392,
+    "log_loss": 0.2085553753688255,
+    "ece": 0.00047700170357757804,
+    "accuracy": 0.8943781942078365,
+    "precision": 0.9228486646884273,
+    "recall": 0.8962536023054755,
+    "f1": 0.9093567251461988,
+    "false_safe_rate": 0.10833333333333334,
+    "false_alarm_rate": 0.1037463976945245,
+    "predicted_readable_rate": 0.5741056218057922
+  },
+  "test_metrics": {
+    "n": 648.0,
+    "prevalence_readable": 0.6388888888888888,
+    "roc_auc": 0.9731512448903753,
+    "pr_auc": 0.9773346526188684,
+    "brier": 0.05386445625619215,
+    "log_loss": 0.18885417829262147,
+    "ece": 0.04000793024523469,
+    "accuracy": 0.9212962962962963,
+    "precision": 0.9548872180451128,
+    "recall": 0.9202898550724637,
+    "f1": 0.9372693726937269,
+    "false_safe_rate": 0.07692307692307693,
+    "false_alarm_rate": 0.07971014492753623,
+    "predicted_readable_rate": 0.6157407407407407
+  },
+  "test_metrics_by_source": {
+    "artelab_autofocus": {
+      "n": 84.0,
+      "prevalence_readable": 0.8095238095238095,
+      "roc_auc": 0.9646139705882353,
+      "pr_auc": 0.9836210571184996,
+      "brier": 0.018522854821293594,
+      "log_loss": 0.10321576962696556,
+      "ece": 0.016062358276643568,
+      "accuracy": 0.9761904761904762,
+      "precision": 0.9714285714285714,
+      "recall": 1.0,
+      "f1": 0.9855072463768116,
+      "false_safe_rate": 0.125,
+      "false_alarm_rate": 0.0,
+      "predicted_readable_rate": 0.8333333333333334
+    },
+    "deal": {
+      "n": 254.0,
+      "prevalence_readable": 0.6889763779527559,
+      "roc_auc": 0.9746112115732369,
+      "pr_auc": 0.9825831640149743,
+      "brier": 0.04829008819434212,
+      "log_loss": 0.16331233901907402,
+      "ece": 0.04118035676305038,
+      "accuracy": 0.9409448818897638,
+      "precision": 0.9705882352941176,
+      "recall": 0.9428571428571428,
+      "f1": 0.9565217391304348,
+      "false_safe_rate": 0.06329113924050633,
+      "false_alarm_rate": 0.05714285714285714,
+      "predicted_readable_rate": 0.6692913385826772
+    },
+    "dynamsoft_off": {
+      "n": 97.0,
+      "prevalence_readable": 0.5257731958762887,
+      "roc_auc": 0.9535379369138961,
+      "pr_auc": 0.94854108027232,
+      "brier": 0.08235644993770336,
+      "log_loss": 0.25115515656486853,
+      "ece": 0.07605498593151425,
+      "accuracy": 0.8762886597938144,
+      "precision": 0.8979591836734694,
+      "recall": 0.8627450980392157,
+      "f1": 0.88,
+      "false_safe_rate": 0.10869565217391304,
+      "false_alarm_rate": 0.13725490196078433,
+      "predicted_readable_rate": 0.5051546391752577
+    },
+    "lovasoa": {
+      "n": 151.0,
+      "prevalence_readable": 0.4768211920529801,
+      "roc_auc": 0.9665963431786218,
+      "pr_auc": 0.945743737311478,
+      "brier": 0.06856440487340176,
+      "log_loss": 0.25436277633111065,
+      "ece": 0.08552160056673705,
+      "accuracy": 0.8874172185430463,
+      "precision": 0.9365079365079365,
+      "recall": 0.8194444444444444,
+      "f1": 0.8740740740740741,
+      "false_safe_rate": 0.05063291139240506,
+      "false_alarm_rate": 0.18055555555555555,
+      "predicted_readable_rate": 0.41721854304635764
+    },
+    "synthetic": {
+      "n": 62.0,
+      "prevalence_readable": 0.7741935483870968,
+      "roc_auc": 0.9776785714285714,
+      "pr_auc": 0.9917363470210779,
+      "brier": 0.04420588173903324,
+      "log_loss": 0.1525035380857877,
+      "ece": 0.05809396667348645,
+      "accuracy": 0.9193548387096774,
+      "precision": 0.9574468085106383,
+      "recall": 0.9375,
+      "f1": 0.9473684210526315,
+      "false_safe_rate": 0.14285714285714285,
+      "false_alarm_rate": 0.0625,
+      "predicted_readable_rate": 0.7580645161290323
+    }
+  },
+  "eval_metrics": {
+    "n": 303.0,
+    "prevalence_readable": 0.2871287128712871,
+    "roc_auc": 0.9818805874840357,
+    "pr_auc": 0.9277606064673056,
+    "brier": 0.047118686482343956,
+    "log_loss": 0.16864060665567285,
+    "ece": 0.037512491337727334,
+    "accuracy": 0.9471947194719472,
+    "precision": 0.8736842105263158,
+    "recall": 0.9540229885057471,
+    "f1": 0.9120879120879121,
+    "false_safe_rate": 0.05555555555555555,
+    "false_alarm_rate": 0.04597701149425287,
+    "predicted_readable_rate": 0.31353135313531355
+  },
+  "eval_metrics_by_source": {
+    "artelab_no_autofocus": {
+      "n": 213.0,
+      "prevalence_readable": 0.07981220657276995,
+      "roc_auc": 0.986344537815126,
+      "pr_auc": 0.7781130634071811,
+      "brier": 0.03221819529841734,
+      "log_loss": 0.09851714977453566,
+      "ece": 0.04455137307282739,
+      "accuracy": 0.9765258215962441,
+      "precision": 0.7727272727272727,
+      "recall": 1.0,
+      "f1": 0.8717948717948718,
+      "false_safe_rate": 0.025510204081632654,
+      "false_alarm_rate": 0.0,
+      "predicted_readable_rate": 0.10328638497652583
+    },
+    "dynamsoft_challenging": {
+      "n": 38.0,
+      "prevalence_readable": 0.5263157894736842,
+      "roc_auc": 0.8347222222222223,
+      "pr_auc": 0.7859729682555769,
+      "brier": 0.16278400566211032,
+      "log_loss": 0.5707187260346027,
+      "ece": 0.10876629646703088,
+      "accuracy": 0.7631578947368421,
+      "precision": 0.7391304347826086,
+      "recall": 0.85,
+      "f1": 0.7906976744186046,
+      "false_safe_rate": 0.3333333333333333,
+      "false_alarm_rate": 0.15,
+      "predicted_readable_rate": 0.6052631578947368
+    },
+    "enrico": {
+      "n": 52.0,
+      "prevalence_readable": 0.9615384615384616,
+      "roc_auc": 0.655,
+      "pr_auc": 0.9723165640674875,
+      "brier": 0.023628734431291064,
+      "log_loss": 0.16205075625726695,
+      "ece": 0.009357313229406337,
+      "accuracy": 0.9615384615384616,
+      "precision": 0.98,
+      "recall": 0.98,
+      "f1": 0.98,
+      "false_safe_rate": 0.5,
+      "false_alarm_rate": 0.02,
+      "predicted_readable_rate": 0.9615384615384616
+    }
+  },
+  "feature_importance": {
+    "bbox_h": 408.0,
+    "edge_density": 357.0,
+    "bbox_x": 289.0,
+    "bbox_area_ratio": 282.0,
+    "bbox_w": 245.0,
+    "bbox_aspect_ratio": 240.0,
+    "gray_std": 225.0,
+    "contrast_p99_p01": 219.0,
+    "ppm_proxy": 200.0,
+    "red_gray_contrast_delta": 199.0,
+    "blur_score": 196.0,
+    "shadow_gradient_x": 194.0,
+    "dark_fraction": 190.0,
+    "laplacian_var": 190.0,
+    "bbox_y": 190.0,
+    "clipped_fraction": 190.0,
+    "noise_estimate": 189.0,
+    "illumination_unevenness": 188.0,
+    "sobel_mean": 182.0,
+    "red_channel_contrast": 176.0
+  },
+  "lightgbm_params": {
+    "n_estimators": 200,
+    "learning_rate": 0.05,
+    "num_leaves": 31,
+    "min_child_samples": 10,
+    "random_state": 42
+  },
+  "config": {
+    "project": {
+      "name": "printsight",
+      "seed": 42
+    },
+    "paths": {
+      "raw_dir": "data/raw",
+      "processed_dir": "data/processed",
+      "artifacts_dir": "artifacts",
+      "external_dir": "data/external",
+      "manifest_path": "data/raw/manifest.jsonl",
+      "dataset_path": "data/processed/dataset.csv",
+      "splits_path": "data/processed/splits.json",
+      "model_path": "artifacts/model.joblib",
+      "model_card_path": "artifacts/model_card.json"
+    },
+    "decoder": {
+      "formats": [],
+      "try_rotate": true,
+      "try_downscale": true,
+      "try_invert": true,
+      "return_errors": true
+    },
+    "labeling": {
+      "min_robust_successes": 8,
+      "perturbations": [
+        "downscale_0.75",
+        "downscale_0.5",
+        "blur_1.0",
+        "blur_2.0",
+        "jpeg_35",
+        "jpeg_15",
+        "rotate_7",
+        "contrast_0.6",
+        "noise_8",
+        "glare"
+      ]
+    },
+    "generation": {
+      "num_symbols": 200,
+      "formats": [
+        "EAN13",
+        "Code128",
+        "QRCode"
+      ],
+      "canvas_size": 800,
+      "barcode_width_fraction": [
+        0.3,
+        0.8
+      ],
+      "blur_sigma_range": [
+        0.0,
+        2.0
+      ],
+      "contrast_range": [
+        0.35,
+        1.0
+      ],
+      "noise_sigma_range": [
+        0.0,
+        10.0
+      ],
+      "jpeg_quality_range": [
+        20,
+        95
+      ],
+      "rotation_degrees": [
+        -8.0,
+        8.0
+      ],
+      "glare_probability": 0.25
+    },
+    "training": {
+      "val_fraction": 0.15,
+      "test_fraction": 0.15,
+      "n_estimators": 200,
+      "learning_rate": 0.05,
+      "num_leaves": 31,
+      "min_child_samples": 10,
+      "random_state": 42,
+      "threshold_metric": "balanced_accuracy"
+    },
+    "lighting": {
+      "augment_conditions": [
+        "white_diffuse",
+        "red_660nm",
+        "side_45",
+        "glare",
+        "low_light"
+      ],
+      "augment_max_records": 300
+    },
+    "ingest": {
+      "max_deal": 1500,
+      "max_lovasoa": 600,
+      "max_dynamsoft_existing": 170
+    },
+    "app": {
+      "title": "PrintSight - Barcode Readability",
+      "max_image_dimension": 1600
+    }
+  }
+}
