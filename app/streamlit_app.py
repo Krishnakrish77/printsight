@@ -886,6 +886,7 @@ def main() -> None:
             uploaded = st.file_uploader(
                 "Upload a barcode image",
                 type=["png", "jpg", "jpeg", "bmp", "webp"],
+                max_upload_size=10
             )
         with lighting_col:
             if uploaded is not None:
