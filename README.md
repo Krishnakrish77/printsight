@@ -80,7 +80,7 @@ uv run streamlit run app/streamlit_app.py
 
 The app accepts an uploaded image and shows:
 
-1. **Image input:** upload a PNG/JPG/BMP/WEBP image and optionally select a lighting condition for assessment. Available conditions are original image, white diffuse (grayscale proxy), red 660 nm proxy, oblique side lighting, specular glare, and low light + noise. The selected simulation is applied before decoding and model inference.
+1. **Image input:** upload a PNG/JPG/BMP/WEBP image or capture a photo with the browser/device camera (`st.camera_input`), then optionally select a lighting condition for assessment. Available conditions are original image, white diffuse (grayscale proxy), red 660 nm proxy, oblique side lighting, specular glare, and low light + noise. The selected simulation is applied before decoding and model inference.
 2. **Image inspection:** annotated symbol box, original upload, and symbol ROI tabs (or assessment image + original upload when no symbol box is detected), plus resolution, assessment, format, and ROI chips. Lighting diagnostics show white contrast, red-channel (~660 nm) contrast proxy, illumination unevenness, highlights, clipping, and warning observations.
 3. **Decoder card:** whether the reference decoder reads the image now, plus payload/format/rotation/error details.
 4. **ML model card:** `Readable` / `Unreadable` classifier verdict and calibrated probability, shown even when the decoder fails so the two answers can be compared. A disagreement note appears when the decoder and model answers differ.

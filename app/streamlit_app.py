@@ -638,7 +638,7 @@ def _render_empty_state() -> None:
             """
             <div class="ps-empty">
               <div class="ps-empty-kicker">Ready when you are</div>
-              <div class="ps-empty-title">Upload a barcode image to assess read reliability</div>
+              <div class="ps-empty-title">Upload or capture a barcode image to assess read reliability</div>
               <p class="ps-empty-copy">
                 The app separates what the reference decoder reads right now from the
                 model's fragility prediction, then adds standards-inspired lighting diagnostics
@@ -647,8 +647,8 @@ def _render_empty_state() -> None:
               <div class="ps-steps">
                 <div class="ps-step">
                   <span>01</span>
-                  <strong>Upload</strong>
-                  <p>PNG, JPG, BMP, or WEBP from a phone or scanner.</p>
+                  <strong>Upload or capture</strong>
+                  <p>Use a PNG, JPG, BMP, or WEBP file, or take a photo with your camera.</p>
                 </div>
                 <div class="ps-step">
                   <span>02</span>
@@ -883,13 +883,28 @@ def main() -> None:
         st.markdown('<div class="ps-kicker"><span>01</span> · Image input</div>', unsafe_allow_html=True)
         upload_col, lighting_col = st.columns([1.15, 1.0], gap="medium")
         with upload_col:
-            uploaded = st.file_uploader(
-                "Upload a barcode image",
-                type=["png", "jpg", "jpeg", "bmp", "webp"],
-                max_upload_size=10
+            source = st.radio(
+                "Image source",
+                options=["upload", "camera"],
+                format_func=lambda key: "Upload image" if key == "upload" else "Use camera",
+                horizontal=True,
+                label_visibility="collapsed",
+                key="input_source",
             )
+            if source == "camera":
+                selected_file = st.camera_input(
+                    "Take a barcode photo",
+                    key="camera_image",
+                )
+            else:
+                selected_file = st.file_uploader(
+                    "Upload a barcode image",
+                    type=["png", "jpg", "jpeg", "bmp", "webp"],
+                    max_upload_size=10,
+                    key="barcode_upload",
+                )
         with lighting_col:
-            if uploaded is not None:
+            if selected_file is not None:
                 lighting_choice = st.selectbox(
                     "Lighting condition for assessment",
                     options=["original", *LIGHTING_PRESETS],
@@ -902,13 +917,15 @@ def main() -> None:
                 )
                 st.caption("The selected image is decoded and scored by the model.")
             else:
-                st.caption("Upload an image to choose a lighting condition.")
+                st.caption("Add an image to choose a lighting condition.")
 
-    if uploaded is None:
+    if selected_file is None:
         _render_empty_state()
         return
 
-    original_image = _load_uploaded_image(uploaded.getvalue(), settings.app.max_image_dimension)
+    original_image = _load_uploaded_image(
+        selected_file.getvalue(), settings.app.max_image_dimension
+    )
     image = (
         original_image
         if lighting_choice == "original"
